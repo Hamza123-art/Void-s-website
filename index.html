@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İcraat Arşivi // Dijital Kayıtlar</title>
+    <style>
+        :root {
+            --bg-color: #0a0a0c;
+            --card-bg: #121216;
+            --border-color: #24242c;
+            --accent: #00ff88;
+            --accent-dark: #009952;
+            --accent-dim: rgba(0, 255, 136, 0.1);
+            --text-main: #e4e4e7;
+            --text-muted: #8e8e98;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* =========================================
+           GİRİŞ EKRANI VE GERÇEKÇİ 3D KARE BUTON
+           ========================================= */
+        #entry-screen {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at center, #14141a 0%, #070709 100%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.6s ease, visibility 0.6s ease;
+        }
+
+        #entry-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        /* Butonun oturduğu dış yuva (Bezel) */
+        .switch-housing {
+            padding: 16px;
+            background: linear-gradient(145deg, #0d0d11, #1a1a22);
+            border-radius: 26px;
+            box-shadow: 
+                inset 0 2px 5px rgba(0,0,0,0.9),
+                0 15px 35px rgba(0,0,0,0.8),
+                0 0 0 1px #262630;
+        }
+
+        /* Gerçekçi 3D Fiziksel Kare Buton */
+        .realistic-square-btn {
+            width: 150px;
+            height: 150px;
+            border-radius: 18px;
+            border: none;
+            outline: none;
+            cursor: pointer;
+            position: relative;
+            background: linear-gradient(145deg, #1e1e26, #131318);
+            color: var(--accent);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            /* 3D derinlik ve üst ışık yansıması */
+            box-shadow: 
+                0 10px 0 #09090c,
+                0 18px 25px rgba(0, 0, 0, 0.85),
+                inset 0 1px 1px rgba(255, 255, 255, 0.15),
+                inset 0 -2px 4px rgba(0, 0, 0, 0.6);
+            transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Buton üzerindeki ince LED çerçeve */
+        .realistic-square-btn::before {
+            content: '';
+            position: absolute;
+            inset: 8px;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 255, 136, 0.2);
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .realistic-square-btn:hover::before {
+            border-color: rgba(0, 255, 136, 0.6);
+            box-shadow: inset 0 0 15px rgba(0, 255, 136, 0.1);
+        }
+
+        /* Basılma Anı (Fiziksel aşağı çökme efekti) */
+        .realistic-square-btn:active {
+            transform: translateY(8px);
+            box-shadow: 
+                0 2px 0 #09090c,
+                0 5px 10px rgba(0, 0, 0, 0.9),
+                inset 0 2px 6px rgba(0, 0, 0, 0.8);
+        }
+
+        .btn-icon {
+            width: 38px;
+            height: 38px;
+            stroke: var(--accent);
+            filter: drop-shadow(0 0 8px rgba(0, 255, 136, 0.5));
+            transition: transform 0.2s;
+        }
+
+        .realistic-square-btn:hover .btn-icon {
+            transform: scale(1.08);
+        }
+
+        .btn-label {
+            font-family: monospace;
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.4);
+        }
+
+        .entry-hint {
+            margin-top: 24px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+        }
+
+        /* =========================================
+           ANA SİTE İÇERİĞİ
+           ========================================= */
+        .container {
+            padding: 20px;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        /* Sağ Üst Ses Kontrol Butonu */
+        .audio-control {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--accent);
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            transition: border-color 0.2s;
+        }
+
+        .audio-control:hover {
+            border-color: var(--accent);
+        }
+
+        header {
+            border-bottom: 1px solid var(--border-color);
+            padding: 50px 0 30px;
+            margin-bottom: 30px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--accent-dim);
+            color: var(--accent);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-family: monospace;
+            margin-bottom: 15px;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--accent);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            letter-spacing: -0.5px;
+            margin-bottom: 10px;
+        }
+
+        h1 span {
+            color: var(--accent);
+            font-family: monospace;
+        }
+
+        .bio {
+            color: var(--text-muted);
+            max-width: 600px;
+            font-size: 0.95rem;
+        }
+
+        /* Filtre Butonları */
+        .filters {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        .filter-btn {
+            background: var(--card-bg);
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .filter-btn:hover, .filter-btn.active {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-dim);
+        }
+
+        /* İcraat Kartları Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            border-color: var(--accent);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            font-size: 0.8rem;
+            font-family: monospace;
+        }
+
+        .category-tag {
+            color: var(--accent);
+            background: var(--accent-dim);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .date {
+            color: var(--text-muted);
+        }
+
+        .card h3 {
+            font-size: 1.15rem;
+            margin-bottom: 8px;
+            color: #fff;
+        }
+
+        .card p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+        }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid var(--border-color);
+            padding-top: 12px;
+            font-size: 0.85rem;
+        }
+
+        .tech-stack {
+            color: var(--text-muted);
+            font-family: monospace;
+            font-size: 0.75rem;
+        }
+
+        .btn-link {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn-link:hover {
+            text-decoration: underline;
+        }
+
+        footer {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            margin-top: 60px;
+            padding: 20px 0;
+            border-top: 1px solid var(--border-color);
+            font-family: monospace;
+        }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.7rem; }
+            .grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ARKA PLAN MÜZİĞİ (SONSUZ DÖNGÜ) -->
+    <audio id="bg-music" src="background.mp3" loop preload="auto"></audio>
+
+    <!-- GİRİŞ EKRANI (SPLASH SCREEN) -->
+    <div id="entry-screen">
+        <div class="switch-housing">
+            <button class="realistic-square-btn" onclick="enterSite()">
+                <!-- Güç / Giriş İkonu -->
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                    <line x1="12" y1="2" x2="12" y2="12"></line>
+                </svg>
+                <span class="btn-label">GİRİŞ</span>
+            </button>
+        </div>
+        <div class="entry-hint">[ SİSTEME BAĞLANMAK İÇİN BASIN ]</div>
+    </div>
+
+    <!-- SAĞ ÜST SES KONTROLÜ -->
+    <button class="audio-control" id="audio-toggle" onclick="toggleAudio()">
+        <span id="audio-status">🔊 SES: AÇIK</span>
+    </button>
+
+    <!-- ANA İÇERİK -->
+    <div class="container">
+        <header>
+            <div class="status-badge">
+                <span class="status-dot"></span> SİSTEM AKTİF // KAYIT ARŞİVİ
+            </div>
+            <h1><span>&gt;_</span> KULLANICI_ADI</h1>
+            <p class="bio">
+                Sanal projeler, yazılımlar, oyun modifikasyonları ve dijital icraatların kayıt altına alındığı resmi arşiv platformu.
+            </p>
+        </header>
+
+        <div class="filters" id="filter-container">
+            <button class="filter-btn active" onclick="filterProjects('hepsi', this)">Tümü</button>
+            <button class="filter-btn" onclick="filterProjects('Yazılım', this)">Yazılım & Araçlar</button>
+            <button class="filter-btn" onclick="filterProjects('Oyun', this)">Oyun & Mod</button>
+            <button class="filter-btn" onclick="filterProjects('Web', this)">Web & Sunucu</button>
+        </div>
+
+        <main class="grid" id="projects-grid"></main>
+
+        <footer>
+            SYSTEM.LOG // TÜM KAYITLAR GÜNCEL • GITHUB & VERCEL İLE GÜÇLENDİRİLDİ
+        </footer>
+    </div>
+
+    <script>
+        const bgMusic = document.getElementById('bg-music');
+        const entryScreen = document.getElementById('entry-screen');
+        const audioStatus = document.getElementById('audio-status');
+
+        // Giriş butonuna basıldığında çalışır
+        function enterSite() {
+            // Müziği başlat
+            bgMusic.volume = 0.5; // Ses seviyesi (%50) - istersen 1.0 yapabilirsin
+            bgMusic.play().catch(err => {
+                console.log("Ses dosyası henüz yüklenmemiş veya bulunamadı:", err);
+            });
+
+            // Butonun fiziksel basılma animasyonunun görünmesi için 150ms bekleyip ekranı aç
+            setTimeout(() => {
+                entryScreen.classList.add('hidden');
+            }, 150);
+        }
+
+        // Sağ üstteki ses aç/kapa butonu
+        function toggleAudio() {
+            if (bgMusic.paused) {
+                bgMusic.play();
+                audioStatus.textContent = "🔊 SES: AÇIK";
+            } else {
+                bgMusic.pause();
+                audioStatus.textContent = "🔇 SES: KAPALI";
+            }
+        }
+
+        // ==========================================
+        // BURADAN YENİ İCRAAT EKLEYEBİLİRSİN
+        // ==========================================
+        const icraatlar = [
+            {
+                baslik: "Özel Masaüstü Araç Seti",
+                kategori: "Yazılım",
+                tarih: "Kasım 2026",
+                aciklama: "Sistem optimizasyonu ve hızlı dosya yönetimi için geliştirilen hafif masaüstü uygulaması.",
+                teknoloji: "Python / Tkinter",
+                link: "https://github.com"
+            },
+            {
+                baslik: "Özel Oyun Sunucusu & Altyapısı",
+                kategori: "Oyun",
+                tarih: "Ekim 2026",
+                aciklama: "Düşük gecikmeli özel oyun modu, eklenti paketleri ve topluluk yönetim sistemi kurulumu.",
+                teknoloji: "Lua / Sunucu",
+                link: "#"
+            },
+            {
+                baslik: "Kişisel Web & Sipariş Sistemi",
+                kategori: "Web",
+                tarih: "Eylül 2026",
+                aciklama: "Hızlı erişim, SEO uyumluluğu ve doğrudan iletişim entegrasyonuna sahip web arayüzü.",
+                teknoloji: "HTML / CSS / JS",
+                link: "#"
+            }
+        ];
+
+        const grid = document.getElementById('projects-grid');
+
+        function renderProjects(kategori) {
+            grid.innerHTML = '';
+            const filtrelenmis = kategori === 'hepsi' 
+                ? icraatlar 
+                : icraatlar.filter(item => item.kategori === kategori);
+
+            filtrelenmis.forEach(item => {
+                const linkHTML = item.link && item.link !== "#" 
+                    ? `<a href="${item.link}" target="_blank" class="btn-link">İncele &rarr;</a>` 
+                    : `<span style="color: var(--text-muted); font-size: 0.8rem;">Arşivlendi</span>`;
+
+                const card = `
+                    <article class="card">
+                        <div>
+                            <div class="card-header">
+                                <span class="category-tag">${item.kategori}</span>
+                                <span class="date">${item.tarih}</span>
+                            </div>
+                            <h3>${item.baslik}</h3>
+                            <p>${item.aciklama}</p>
+                        </div>
+                        <div class="card-footer">
+                            <span class="tech-stack">${item.teknoloji}</span>
+                            ${linkHTML}
+                        </div>
+                    </article>
+                `;
+                grid.innerHTML += card;
+            });
+        }
+
+        function filterProjects(kategori, btn) {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderProjects(kategori);
+        }
+
+        renderProjects('hepsi');
+    </script>
+</body>
+</html>
